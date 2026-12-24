@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">bloqade</string>
+    <string name="service_description">During focus sessions, bloqade checks which app opens and brings the focus screen forward for blocked apps. It does not read screen content or typed text. You can turn it off here at any time.</string>
+</resources>

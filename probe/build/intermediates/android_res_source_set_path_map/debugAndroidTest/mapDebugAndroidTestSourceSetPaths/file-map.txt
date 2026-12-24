@@ -1,0 +1,5 @@
+com.bloqade.probe.test.probe-updated_navigation_xml-0 D:\Codex_Builds\bloq\probe\build\generated\updated_navigation_xml\debugAndroidTest
+com.bloqade.probe.test.probe-packageDebugAndroidTestResources-1 D:\Codex_Builds\bloq\probe\build\intermediates\incremental\debugAndroidTest\packageDebugAndroidTestResources\merged.dir
+com.bloqade.probe.test.probe-packageDebugAndroidTestResources-2 D:\Codex_Builds\bloq\probe\build\intermediates\incremental\debugAndroidTest\packageDebugAndroidTestResources\stripped.dir
+com.bloqade.probe.test.probe-debugAndroidTest-3 D:\Codex_Builds\bloq\probe\build\intermediates\merged_res\debugAndroidTest\mergeDebugAndroidTestResources
+gradleHome-0 C:\Users\swara\.gradle

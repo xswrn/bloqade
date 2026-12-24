@@ -1,0 +1,69 @@
+-- Merging decision tree log ---
+manifest
+ADDED from D:\Codex_Builds\bloq\probe\src\main\AndroidManifest.xml:1:1-18:12
+INJECTED from D:\Codex_Builds\bloq\probe\src\main\AndroidManifest.xml:1:1-18:12
+	package
+		INJECTED from D:\Codex_Builds\bloq\probe\src\main\AndroidManifest.xml
+	xmlns:android
+		ADDED from D:\Codex_Builds\bloq\probe\src\main\AndroidManifest.xml:1:11-69
+uses-permission#android.permission.POST_NOTIFICATIONS
+ADDED from D:\Codex_Builds\bloq\probe\src\main\AndroidManifest.xml:2:5-77
+	android:name
+		ADDED from D:\Codex_Builds\bloq\probe\src\main\AndroidManifest.xml:2:22-74
+application
+ADDED from D:\Codex_Builds\bloq\probe\src\main\AndroidManifest.xml:3:5-17:19
+INJECTED from D:\Codex_Builds\bloq\probe\src\main\AndroidManifest.xml:3:5-17:19
+	android:extractNativeLibs
+		INJECTED from D:\Codex_Builds\bloq\probe\src\main\AndroidManifest.xml
+	android:label
+		ADDED from D:\Codex_Builds\bloq\probe\src\main\AndroidManifest.xml:3:46-69
+	android:allowBackup
+		ADDED from D:\Codex_Builds\bloq\probe\src\main\AndroidManifest.xml:3:18-45
+	android:theme
+		ADDED from D:\Codex_Builds\bloq\probe\src\main\AndroidManifest.xml:4:9-72
+activity#com.bloqade.probe.ProbeActivity
+ADDED from D:\Codex_Builds\bloq\probe\src\main\AndroidManifest.xml:5:9-16:20
+	android:launchMode
+		ADDED from D:\Codex_Builds\bloq\probe\src\main\AndroidManifest.xml:5:73-104
+	android:exported
+		ADDED from D:\Codex_Builds\bloq\probe\src\main\AndroidManifest.xml:5:49-72
+	android:name
+		ADDED from D:\Codex_Builds\bloq\probe\src\main\AndroidManifest.xml:5:19-48
+intent-filter#action:name:android.intent.action.MAIN+category:name:android.intent.category.LAUNCHER
+ADDED from D:\Codex_Builds\bloq\probe\src\main\AndroidManifest.xml:6:13-9:29
+action#android.intent.action.MAIN
+ADDED from D:\Codex_Builds\bloq\probe\src\main\AndroidManifest.xml:7:17-69
+	android:name
+		ADDED from D:\Codex_Builds\bloq\probe\src\main\AndroidManifest.xml:7:25-66
+category#android.intent.category.LAUNCHER
+ADDED from D:\Codex_Builds\bloq\probe\src\main\AndroidManifest.xml:8:17-77
+	android:name
+		ADDED from D:\Codex_Builds\bloq\probe\src\main\AndroidManifest.xml:8:27-74
+intent-filter#action:name:android.intent.action.VIEW+category:name:android.intent.category.BROWSABLE+category:name:android.intent.category.DEFAULT+data:host:open+data:scheme:bloqade-probe
+ADDED from D:\Codex_Builds\bloq\probe\src\main\AndroidManifest.xml:10:13-15:29
+action#android.intent.action.VIEW
+ADDED from D:\Codex_Builds\bloq\probe\src\main\AndroidManifest.xml:11:17-69
+	android:name
+		ADDED from D:\Codex_Builds\bloq\probe\src\main\AndroidManifest.xml:11:25-66
+category#android.intent.category.DEFAULT
+ADDED from D:\Codex_Builds\bloq\probe\src\main\AndroidManifest.xml:12:17-76
+	android:name
+		ADDED from D:\Codex_Builds\bloq\probe\src\main\AndroidManifest.xml:12:27-73
+category#android.intent.category.BROWSABLE
+ADDED from D:\Codex_Builds\bloq\probe\src\main\AndroidManifest.xml:13:17-78
+	android:name
+		ADDED from D:\Codex_Builds\bloq\probe\src\main\AndroidManifest.xml:13:27-75
+data
+ADDED from D:\Codex_Builds\bloq\probe\src\main\AndroidManifest.xml:14:17-76
+	android:host
+		ADDED from D:\Codex_Builds\bloq\probe\src\main\AndroidManifest.xml:14:54-73
+	android:scheme
+		ADDED from D:\Codex_Builds\bloq\probe\src\main\AndroidManifest.xml:14:23-53
+uses-sdk
+INJECTED from D:\Codex_Builds\bloq\probe\src\main\AndroidManifest.xml reason: use-sdk injection requested
+INJECTED from D:\Codex_Builds\bloq\probe\src\main\AndroidManifest.xml
+INJECTED from D:\Codex_Builds\bloq\probe\src\main\AndroidManifest.xml
+	android:targetSdkVersion
+		INJECTED from D:\Codex_Builds\bloq\probe\src\main\AndroidManifest.xml
+	android:minSdkVersion
+		INJECTED from D:\Codex_Builds\bloq\probe\src\main\AndroidManifest.xml

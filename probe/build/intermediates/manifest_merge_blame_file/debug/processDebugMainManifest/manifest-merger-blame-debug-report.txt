@@ -1,0 +1,68 @@
+1<?xml version="1.0" encoding="utf-8"?>
+2<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+3    package="com.bloqade.probe" >
+4
+5    <uses-sdk
+5-->INJECTED
+6        android:minSdkVersion="29"
+6-->INJECTED
+7        android:targetSdkVersion="37" />
+7-->INJECTED
+8
+9    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+9-->D:\Codex_Builds\bloq\probe\src\main\AndroidManifest.xml:2:5-77
+9-->D:\Codex_Builds\bloq\probe\src\main\AndroidManifest.xml:2:22-74
+10
+11    <application
+11-->D:\Codex_Builds\bloq\probe\src\main\AndroidManifest.xml:3:5-17:19
+12        android:allowBackup="false"
+12-->D:\Codex_Builds\bloq\probe\src\main\AndroidManifest.xml:3:18-45
+13        android:debuggable="true"
+14        android:extractNativeLibs="false"
+14-->INJECTED
+15        android:label="A Probe"
+15-->D:\Codex_Builds\bloq\probe\src\main\AndroidManifest.xml:3:46-69
+16        android:theme="@android:style/Theme.Material.Light.NoActionBar" >
+16-->D:\Codex_Builds\bloq\probe\src\main\AndroidManifest.xml:4:9-72
+17        <activity
+17-->D:\Codex_Builds\bloq\probe\src\main\AndroidManifest.xml:5:9-16:20
+18            android:name="com.bloqade.probe.ProbeActivity"
+18-->D:\Codex_Builds\bloq\probe\src\main\AndroidManifest.xml:5:19-48
+19            android:exported="true"
+19-->D:\Codex_Builds\bloq\probe\src\main\AndroidManifest.xml:5:49-72
+20            android:launchMode="singleTask" >
+20-->D:\Codex_Builds\bloq\probe\src\main\AndroidManifest.xml:5:73-104
+21            <intent-filter>
+21-->D:\Codex_Builds\bloq\probe\src\main\AndroidManifest.xml:6:13-9:29
+22                <action android:name="android.intent.action.MAIN" />
+22-->D:\Codex_Builds\bloq\probe\src\main\AndroidManifest.xml:7:17-69
+22-->D:\Codex_Builds\bloq\probe\src\main\AndroidManifest.xml:7:25-66
+23
+24                <category android:name="android.intent.category.LAUNCHER" />
+24-->D:\Codex_Builds\bloq\probe\src\main\AndroidManifest.xml:8:17-77
+24-->D:\Codex_Builds\bloq\probe\src\main\AndroidManifest.xml:8:27-74
+25            </intent-filter>
+26            <intent-filter>
+26-->D:\Codex_Builds\bloq\probe\src\main\AndroidManifest.xml:10:13-15:29
+27                <action android:name="android.intent.action.VIEW" />
+27-->D:\Codex_Builds\bloq\probe\src\main\AndroidManifest.xml:11:17-69
+27-->D:\Codex_Builds\bloq\probe\src\main\AndroidManifest.xml:11:25-66
+28
+29                <category android:name="android.intent.category.DEFAULT" />
+29-->D:\Codex_Builds\bloq\probe\src\main\AndroidManifest.xml:12:17-76
+29-->D:\Codex_Builds\bloq\probe\src\main\AndroidManifest.xml:12:27-73
+30                <category android:name="android.intent.category.BROWSABLE" />
+30-->D:\Codex_Builds\bloq\probe\src\main\AndroidManifest.xml:13:17-78
+30-->D:\Codex_Builds\bloq\probe\src\main\AndroidManifest.xml:13:27-75
+31
+32                <data
+32-->D:\Codex_Builds\bloq\probe\src\main\AndroidManifest.xml:14:17-76
+33                    android:host="open"
+33-->D:\Codex_Builds\bloq\probe\src\main\AndroidManifest.xml:14:54-73
+34                    android:scheme="bloqade-probe" />
+34-->D:\Codex_Builds\bloq\probe\src\main\AndroidManifest.xml:14:23-53
+35            </intent-filter>
+36        </activity>
+37    </application>
+38
+39</manifest>

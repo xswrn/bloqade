@@ -1,0 +1,96 @@
+{
+  "platform": "android",
+  "maxActiveSessions": 1,
+  "replaceLauncher": false,
+  "focusScreenOn": [
+    "start",
+    "blocked_launch"
+  ],
+  "quickBlock": {
+    "defaultMinutes": 30,
+    "presetMinutes": [
+      30,
+      60,
+      180
+    ],
+    "minMinutes": 1,
+    "standardMaxMinutes": 180,
+    "extendedMaxMinutes": 720,
+    "start": "slide",
+    "allowScheduleOverlap": false,
+    "source": "QUICK_BLOCK",
+    "customInput": "horizontal_velocity_wheel",
+    "preserveCustomOnOutsideDismiss": true,
+    "secondCustomTap": "deselect_keep_duration",
+    "extendedConfirmationAboveMinutes": 180,
+    "requireConnectedProtection": true,
+    "accessibleStart": "review_and_confirm"
+  },
+  "extension": {
+    "confirm": true,
+    "maxTotalMinutes": 720,
+    "limitToNextSchedule": true
+  },
+  "timer": {
+    "sameBootClock": "elapsed",
+    "wallAnchorCorrectionMs": 5000,
+    "display": "nearest_second_min_1_while_active",
+    "boundedRebootRestore": true
+  },
+  "schedules": {
+    "max": 3,
+    "types": [
+      "one_time",
+      "weekly"
+    ],
+    "localStart": true,
+    "overnight": true,
+    "overlap": "reject",
+    "edits": "future_only",
+    "lateStart": "remaining_window_only"
+  },
+  "suitcases": {
+    "max": 3,
+    "maxSelectedApps": 9,
+    "snapshotAtStart": true,
+    "none": "essentials_only",
+    "onDelete": "clear_future_references_keep_schedules"
+  },
+  "tickets": {
+    "starterPerAccount": 1,
+    "expires": false,
+    "restore": "local_until_account_integration",
+    "purchaseUI": false,
+    "debugOnlySimulatedPacksINR": {"1": 99, "3": 249, "10": 699},
+    "billing": false,
+    "earlyExitCost": 1,
+    "gesture": "full_horizontal_perforation_either_edge",
+    "zeroAllowsStart": true,
+    "zeroAllowsEarlyExit": false,
+    "naturalExpiryCost": 0,
+    "developmentAllocation": 999,
+    "developmentBuildOnly": true,
+    "localAllocationOnce": true,
+    "futureRestore": "account",
+    "idempotencyKey": "sessionId",
+    "completionReason": "TICKET_REDEEMED",
+    "freeLabel": "FREE",
+    "history": "analytics_used_tickets_newest_first"
+  },
+  "dnd": {
+    "manual": true,
+    "restore": "only_if_app_changed_and_no_external_change"
+  },
+  "notificationAllowlist": "global_during_block",
+  "widgets": [
+    "user_added_android_widgets"
+  ],
+  "dock": {
+    "contents": ["ambient_noise", "upcoming_events", "quick_toggles"],
+    "previewOnly": true,
+    "dismiss": [
+      "swipe_down",
+      "tap_outside"
+    ]
+  }
+}
