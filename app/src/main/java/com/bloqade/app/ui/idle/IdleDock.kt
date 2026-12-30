@@ -1,5 +1,7 @@
 package com.bloqade.app.ui.idle
 
+import com.bloqade.app.ui.theme.QuickGrey
+
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -44,10 +46,11 @@ internal fun IdleDock(current: Destination, ruler: Boolean, wheel: Wheel, slot: 
 private fun Ruler(wheel: Wheel, enabled: Boolean) {
     val accent = bloqadeColors.accent
     Box(Modifier.fillMaxSize().semantics {
-        contentDescription = "Duration wheel"
+        contentDescription = wheel.clockLabel ?: "Duration wheel"
         val minutes = wheel.selection.totalMinutes
-        stateDescription = "$minutes minutes"
-        progressBarRangeInfo = ProgressBarRangeInfo(minutes.toFloat(), 1f..720f, 718)
+        stateDescription = if (wheel.clockLabel == null) "$minutes minutes" else clockText(minutes)
+        progressBarRangeInfo = ProgressBarRangeInfo(minutes.toFloat(),
+            wheel.range.first.toFloat()..wheel.range.last.toFloat(), wheel.range.last - wheel.range.first - 1)
         setProgress { wheel.adjust(it.roundToInt()); true }
     }.pointerInput(wheel, enabled) {
         if (!enabled) return@pointerInput
@@ -79,7 +82,7 @@ private fun Ruler(wheel: Wheel, enabled: Boolean) {
         val minor = minOf(size.width * .021f, axis * .85f)
         val major = minOf(size.width * .052f, axis * .85f)
         val marker = minOf(size.width * .068f, axis * .85f)
-        val grey = Color(0xFF575757)
+        val grey = QuickGrey.muted
         onDrawBehind {
             val offset = wheel.fraction
             val index = wheel.selection.totalMinutes - 30
@@ -96,7 +99,7 @@ private fun Ruler(wheel: Wheel, enabled: Boolean) {
 }
 
 @Composable
-private fun DockIcon(item: Destination, active: Boolean, slot: Int?) {
+internal fun DockIcon(item: Destination, active: Boolean, slot: Int?, indicator: Boolean = true) {
     val colors = bloqadeColors
     val ink = if (active) colors.accent else colors.secondary
     Canvas(Modifier.size(27.dp)) {
@@ -134,6 +137,6 @@ private fun DockIcon(item: Destination, active: Boolean, slot: Int?) {
                 drawPath(cog, ink, style = pen)
             }
         }
-        if (active) drawCircle(ink, 1.7f*u, point(12,31))
+        if (active && indicator) drawCircle(ink, 1.7f*u, point(12,31))
     }
 }

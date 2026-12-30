@@ -1,3 +1,11 @@
+# Current verification notes
+
+The phase reports below are historical snapshots. Their references to missing destinations, a single saved list, zero tickets and debug-only sessions describe earlier builds. The current app includes weekly routines, Analytics, Settings, live ticket redemption and a local starter per installation. Paid packs remain debug simulations. No account sync is enabled.
+
+Current verification still needs a physical-device pass for redirect deadlines, screen-off expiry, interruption rules, animation pacing, accessibility and power use. Android may delay alarms, interrupt service binding or display a target before the redirect. There is no guarantee of zero exposure. The monthly calendar and permission screens should remain fullscreen.
+
+Database v5 preserves recoverable historical sessions before replacing the live slot. Previously overwritten records cannot be reconstructed. Recovery after a reboot uses the last persisted remaining budget. Focus uses the current local time zone. The in-app data notice requires review before publication along with the hosted privacy policy and Play declarations.
+
 # Phase 7C limits
 
 The dedicated API 37 SwiftShader emulator showed launcher and System UI stalls and a transient bloqade unresponsive dialog on cold start. The app recovered after waiting. Cause remains unresolved. History initially showed just the heading before both receipts rendered. Redirects remain slow. The 500-row test verified data ordering only. Check cold start, long-list rendering, animation, audio and haptics on hardware. Release was compiled only. The final deadline guard runs inside the transaction just before commit. No process kill was injected during SQLite commit. See the [Phase 7C report](PHASE-7C-REPORT.md). DND access was unavailable. Verify app-owned rule cleanup on redemption with policy access granted.

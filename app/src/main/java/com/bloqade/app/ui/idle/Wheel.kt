@@ -39,8 +39,18 @@ internal object WheelTuning {
 internal class Wheel(
     private val saved: MutableState<QuickSelection>,
     private val scope: CoroutineScope,
-    private val feedback: (Int) -> Unit
+    private val feedback: (Int) -> Unit,
+    val clockLabel: String?,
+    private val onClockChange: (Int) -> Unit
 ) {
+    constructor(saved: MutableState<QuickSelection>, scope: CoroutineScope, feedback: (Int) -> Unit) :
+        this(saved, scope, feedback, null, {})
+
+    val range = if (clockLabel == null) 1..Session.QUICK_MAX else 0..1439
+    private fun setMinutes(minutes: Int) {
+        saved.value = selection.copy(totalMinutes = minutes)
+        onClockChange(minutes)
+    }
     val selection get() = saved.value
     var fraction by mutableFloatStateOf(0f)
         private set
@@ -79,7 +89,7 @@ internal class Wheel(
     fun adjust(minutes: Int) {
         if (!selection.rulerVisible) return
         stop()
-        saved.value = selection.copy(totalMinutes = minutes.coerceIn(1, Session.QUICK_MAX))
+        setMinutes(minutes.coerceIn(range))
         feedback(tick)
     }
 
@@ -98,13 +108,14 @@ internal class Wheel(
     private fun move(delta: Float, time: Long, velocity: Float) {
         val old = selection.totalMinutes
         val raw = old + fraction + delta
-        val bound = raw.coerceIn(1f, Session.QUICK_MAX.toFloat())
-        val next = bound.roundToInt()
-        fraction = bound - next + ((raw - bound) * WheelTuning.resistance)
+        val bound = if (clockLabel != null) raw else raw.coerceIn(1f, Session.QUICK_MAX.toFloat())
+        val rounded = bound.roundToInt()
+        val next = if (clockLabel == null) rounded else Math.floorMod(rounded, 1440)
+        fraction = bound - rounded + ((raw - bound) * WheelTuning.resistance)
             .coerceIn(-WheelTuning.limit, WheelTuning.limit)
         if (old == next) return
-        saved.value = selection.copy(totalMinutes = next)
-        val edge = next == 1 || next == Session.QUICK_MAX
+        setMinutes(next)
+        val edge = clockLabel == null && (next == 1 || next == Session.QUICK_MAX)
         val hour = old / 60 != next / 60
         val interval = if (velocity > WheelTuning.inertiaThreshold) WheelTuning.fastTickMs
             else WheelTuning.slowTickMs
@@ -131,7 +142,7 @@ internal class Wheel(
                     move(distance - previous, frame / 1_000_000, abs(v) * residual)
                     previous = distance
                     if (abs(travel * residual) < .35f ||
-                        selection.totalMinutes == (if (v > 0) Session.QUICK_MAX else 1)) break
+                        (clockLabel == null && selection.totalMinutes == (if (v > 0) Session.QUICK_MAX else 1))) break
                 }
             }
             animate(fraction, 0f, animationSpec = WheelTuning.snap) { value, _ -> fraction = value }

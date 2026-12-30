@@ -1,5 +1,7 @@
 package com.bloqade.app.ui.focus
 
+import com.bloqade.app.ui.theme.QuickGrey
+
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.*
@@ -17,31 +19,38 @@ import com.bloqade.app.ui.theme.*
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.collect
 
-// Ephemeral previews only. No system state, audio or calendar access.
+import androidx.compose.ui.platform.LocalContext
+import com.bloqade.app.ui.settings.WidgetLayout
 private val sounds = listOf("Soft rain", "Ocean", "Brown noise")
 private val toggles = listOf("Data", "Wi-Fi", "Airplane", "Hotspot")
 
 @Composable
-internal fun UtilityDock(modifier: Modifier, buzz: (Int) -> Unit) {
-    val pager = rememberPagerState { 3 }
+internal fun UtilityDock(modifier: Modifier, buzz: (Int) -> Unit, audio: Ambient) {
+    val context = LocalContext.current
+    val pages = remember { WidgetLayout(context).pages }
+    if (pages.isEmpty()) {
+        Box(modifier,contentAlignment = Alignment.Center) { DockLabel("Enable dock widgets in Settings") }
+        return
+    }
+    val pager = rememberPagerState { pages.size }
     val colors = bloqadeColors
     val currentBuzz by rememberUpdatedState(buzz)
     LaunchedEffect(pager) {
         snapshotFlow { pager.settledPage }.drop(1).collect { currentBuzz(tick) }
     }
-    var sound by remember { mutableIntStateOf(0) }
-    var playing by remember { mutableStateOf(false) }
-    var volume by remember { mutableIntStateOf(3) }
-    val switches = remember { mutableStateListOf(false, false, false, false) }
-    Column(modifier.semantics { contentDescription = "Utility previews" }) {
+    var sound by audio::sound
+    var playing by audio::playing
+    var volume by audio::volume
+    val switches = quickStates()
+    Column(modifier.semantics { contentDescription = "Utilities" }) {
         HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth()) { page ->
             Row(Modifier.fillMaxSize().padding(horizontal = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceEvenly) {
-                when (page) {
+                when (pages[page]) {
                     0 -> {
                         Box(Modifier.size(48.dp).semantics {
-                            contentDescription = if (playing) "Pause preview" else "Play preview"
+                            contentDescription = if (playing) "Pause audio" else "Play audio"
                         }.clickable { playing = !playing }, contentAlignment = Alignment.Center) {
                             DockIcon(if (playing) 1 else 0, true)
                         }
@@ -55,7 +64,7 @@ internal fun UtilityDock(modifier: Modifier, buzz: (Int) -> Unit) {
                             .clickable { volume = (volume - 1).coerceAtLeast(0) },
                             contentAlignment = Alignment.Center) { DockIcon(3, false) }
                         Canvas(Modifier.size(38.dp, 22.dp).semantics {
-                            stateDescription = "Preview volume $volume of 5"
+                            stateDescription = "Ambient volume $volume of 5"
                         }) {
                             repeat(5) { i ->
                                 val x = size.width * (i + .5f) / 5
@@ -69,22 +78,12 @@ internal fun UtilityDock(modifier: Modifier, buzz: (Int) -> Unit) {
                             .clickable { volume = (volume + 1).coerceAtMost(5) },
                             contentAlignment = Alignment.Center) { DockIcon(4, false) }
                     }
-                    1 -> {
-                        DockIcon(2, true)
-                        Column(Modifier.padding(horizontal = 16.dp).weight(1f)) {
-                            DockLabel("Upcoming Events", true)
-                            DockLabel("Team sync", large = true)
-                        }
-                        Column(horizontalAlignment = Alignment.End) {
-                            DockLabel("11:30 AM")
-                            DockLabel("In 48 min", true)
-                        }
-                    }
+                    1 -> NextEvents()
                     else -> toggles.forEachIndexed { i, name ->
                         val active = switches[i]
                         Column(Modifier.weight(1f).heightIn(min = 48.dp)
-                            .semantics { stateDescription = if (active) "Preview on" else "Preview off" }
-                            .clickable { switches[i] = !active },
+                            .semantics { stateDescription = "Open $name settings" }
+                            .clickable { context.control(i) },
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically)) {
                             DockIcon(5 + i, active)
@@ -95,13 +94,12 @@ internal fun UtilityDock(modifier: Modifier, buzz: (Int) -> Unit) {
             }
         }
         Box(Modifier.fillMaxWidth().height(20.dp)) {
-            Text("PREVIEW", Modifier.align(Alignment.CenterEnd).padding(end = 30.dp),
-                fontFamily = FontFamily.Monospace, fontSize = 9.sp, color = colors.secondary)
+
             Row(Modifier.align(Alignment.Center),
             horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            repeat(3) { i ->
+            repeat(pages.size) { i ->
                 Canvas(Modifier.size(4.dp)) {
-                    drawCircle(if (i == pager.currentPage) colors.accent else colors.secondary.copy(alpha = .45f))
+                    drawCircle(if (i == pager.currentPage) colors.accent else QuickGrey.muted)
                 }
             }
         }
@@ -110,14 +108,14 @@ internal fun UtilityDock(modifier: Modifier, buzz: (Int) -> Unit) {
 }
 
 @Composable
-private fun DockLabel(value: String, accent: Boolean = false, large: Boolean = false) {
+internal fun DockLabel(value: String, accent: Boolean = false, large: Boolean = false) {
     Text(value, color = if (accent) bloqadeColors.accent else bloqadeColors.text,
         fontFamily = FontFamily.Monospace, fontSize = if (large) 14.sp else 11.sp,
         maxLines = 1, overflow = TextOverflow.Ellipsis)
 }
 
 @Composable
-private fun DockIcon(index: Int, accent: Boolean) {
+internal fun DockIcon(index: Int, accent: Boolean) {
     val color = if (accent) bloqadeColors.accent else bloqadeColors.text
     Canvas(Modifier.size(23.dp)) {
         val u = size.width / 24

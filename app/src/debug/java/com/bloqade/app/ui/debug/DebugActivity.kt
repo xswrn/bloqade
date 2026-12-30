@@ -75,6 +75,16 @@ class DebugActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(SystemBarStyle.dark(0), SystemBarStyle.dark(0))
+        if (intent.getBooleanExtra("analyticsPreview",false)) {
+            androidx.core.view.WindowCompat.getInsetsController(window,window.decorView)
+                .hide(androidx.core.view.WindowInsetsCompat.Type.statusBars())
+            setContent {
+                val today = java.time.LocalDate.of(2026,12,20)
+                val samples = remember { kotlinx.coroutines.flow.flowOf(analyticsSamples(today)) }
+                com.bloqade.app.ui.idle.IdleScreen(receipts=model.receipts,analytics=samples,previewDay=today)
+            }
+            return
+        }
         setContent {
             MaterialTheme(colorScheme = darkColorScheme(
                 primary = Color(0xFFF47B20), onPrimary = Color.Black, surface = Color.Black

@@ -17,7 +17,7 @@ import androidx.compose.ui.*
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.*
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.*
@@ -30,12 +30,12 @@ import kotlin.math.*
 
 @Composable
 internal fun TearPlayground(data: TicketData, leave: () -> Unit) {
-    val context=LocalContext.current
+    val resources = LocalResources.current
     val m=rememberMotion(RedemptionAction({
         data.copy(issue=requireNotNull(data.issue).copy(redeemedAt=OffsetDateTime.now()))
     },{}))
     val stock by produceState<TicketStock?>(TicketStock.cached) {
-        value=TicketStock.obtain(context.resources)
+        value=TicketStock.obtain(resources)
     }
     val accent=bloqadeColors.accent
     BackHandler { m.reset(); leave() }

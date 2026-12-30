@@ -1,5 +1,7 @@
 package com.bloqade.app.ui.idle
 
+import com.bloqade.app.ui.theme.QuickGrey
+
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
@@ -28,10 +30,10 @@ import androidx.compose.ui.unit.*
 import com.bloqade.app.ui.components.RibbedThumb
 import com.bloqade.app.ui.theme.bloqadeColors
 
-private val tile = Color(0xFF1C1C1C)
-private val track = Color(0xFF101010)
-private val outline = Color(0xFF262626)
-private val neighbor = Color(0xFF585858)
+private val tile = QuickGrey.tile
+private val track = QuickGrey.track
+private val outline = QuickGrey.outline
+private val neighbor = QuickGrey.muted
 
 @Composable
 private fun Number(value: String, size: Dp, color: Color, bold: Boolean = true) {

@@ -90,7 +90,23 @@ internal fun TicketScreen(
                     if (data.state == PaperState.EMPTY) .82f else 1f
             }
         if(motion!=null && action!=null && open && progress.value >= .999f) {
-            MovingPaper(paper,data,sheet,motion,"Tear ticket, ${data.sessionName}, ${data.duration}, FREE",
+            var confirm by remember(motion) { mutableStateOf(false) }
+            val accessible = sheet.semantics {
+                onClick(label = "Review ticket redemption") {
+                    if (motion.locked) false else { confirm = true; true }
+                }
+            }
+            if (confirm && !motion.locked) {
+                com.bloqade.app.ui.Panel("End this block?", { confirm = false }) {
+                    Text("This spends one ticket and ends your focus session.", color = bloqadeColors.text)
+                    com.bloqade.app.ui.Action("Spend one ticket") {
+                        confirm = false
+                        motion.redeemAccessibly()
+                    }
+                }
+            }
+            val price = data.issue?.cost(java.util.Locale.getDefault()).orEmpty()
+            MovingPaper(paper,data,accessible,motion,"Tear ticket, ${data.sessionName}, ${data.duration}, $price",
                 lift.asState(),action.finished)
         } else TicketPaper(paper,data,leftMs,finishMs,lift.asState(),sheet)
         if (keep && motion?.locked!=true) {

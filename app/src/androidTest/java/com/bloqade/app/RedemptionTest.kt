@@ -44,12 +44,43 @@ class RedemptionTest {
         }
     }
 
+    @Test fun legacyExpiredSurvivesSlotReplacement() = runBlocking {
+        val name="fixture-"+UUID.randomUUID()
+        val scope=CoroutineScope(SupervisorJob()+Dispatchers.Default)
+        val now=Reading(1800000000000,3000,1)
+        fun open()=Room.databaseBuilder(context,SessionDatabase::class.java,name)
+            .addMigrations(ticketMigration, routineMigration, focusMigration, recoveryMigration).build()
+        context.openOrCreateDatabase(name,0,null).use {
+            it.execSQL("CREATE TABLE session (slot INTEGER NOT NULL PRIMARY KEY,id TEXT NOT NULL,source TEXT NOT NULL,start INTEGER NOT NULL,duration INTEGER NOT NULL,`end` INTEGER NOT NULL,wall INTEGER NOT NULL,elapsed INTEGER NOT NULL,boot INTEGER,packages TEXT NOT NULL,status TEXT NOT NULL)")
+            it.execSQL("INSERT INTO session VALUES(1,'old','QUICK_BLOCK',1800000000000,60000,1800000060000,1800000000000,3000,1,'clock','EXPIRED')")
+            it.version=1
+        }
+        try {
+            var db=open()
+            val engine = SessionEngine(Clock { now }, RoomSessionStore(db), scope)
+            assertTrue(engine.startQuick(1, emptySet(), false) { true })
+            val history = db.sessions().analytics().first()
+            assertEquals(1, history.size)
+            assertEquals("old", history.single().id)
+            assertFalse(history.single().early)
+            scope.coroutineContext.job.cancelAndJoin()
+            db.close()
+            db = open()
+            assertEquals("old", db.sessions().analytics().first().single().id)
+            db.close()
+        } finally {
+            scope.cancel()
+            context.deleteDatabase(name)
+        }
+        Unit
+    }
+
     @Test fun migrateAndReopen() = runBlocking {
         val name="fixture-"+UUID.randomUUID()
         val scope=CoroutineScope(SupervisorJob()+Dispatchers.Default)
         val now=Reading(1800000000000,3000,1)
         fun open()=Room.databaseBuilder(context,SessionDatabase::class.java,name)
-            .addMigrations(ticketMigration).build()
+            .addMigrations(ticketMigration, routineMigration, focusMigration, recoveryMigration).build()
         context.openOrCreateDatabase(name,0,null).use {
             it.execSQL("CREATE TABLE session (slot INTEGER NOT NULL PRIMARY KEY,id TEXT NOT NULL,source TEXT NOT NULL,start INTEGER NOT NULL,duration INTEGER NOT NULL,`end` INTEGER NOT NULL,wall INTEGER NOT NULL,elapsed INTEGER NOT NULL,boot INTEGER,packages TEXT NOT NULL,status TEXT NOT NULL)")
             it.execSQL("INSERT INTO session VALUES(1,'old','QUICK_BLOCK',1800000000000,60000,1800000060000,1800000000000,3000,1,'clock','ACTIVE')")
@@ -69,6 +100,9 @@ class RedemptionTest {
             assertEquals("FREE",receipt.asPaper().issue!!.cost(Locale.US))
             assertEquals(now.wall,receipt.asPaper().issue!!.redeemedAt!!.toInstant().toEpochMilli())
             assertEquals(Status.REDEEMED,store.load()!!.status)
+            val logged = db.sessions().analytics().first().single()
+            assertTrue(logged.early)
+            assertEquals("old", logged.id)
             db.close()
             db=open()
             val after=SessionEngine(Clock { now.copy(boot=2) },RoomSessionStore(db),scope)

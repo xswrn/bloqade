@@ -26,9 +26,10 @@ class FocusService : AccessibilityService() {
     private val scope = CoroutineScope(Dispatchers.Main.immediate + SupervisorJob())
     private var pending: Job? = null
     private var foreground: String? = null
-    private var attempted: String? = null
+    private var departure = -1L
     private var focusIntent: Intent? = null
     private var lastEvent = 0L
+    private var receivedAt = 0L
     private lateinit var policy: BlockingPolicy
     private val power by lazy { getSystemService(PowerManager::class.java) }
     private val keyguard by lazy { getSystemService(KeyguardManager::class.java) }
@@ -37,6 +38,7 @@ class FocusService : AccessibilityService() {
         super.onServiceConnected()
         scope.coroutineContext.cancelChildren()
         clear()
+        lastEvent = 0L
         policy = BlockingPolicy(essentials())
         // Resolve our fixed destination once per binding. Keep checking the
         // other package at launch time in case it has changed or disappeared.
@@ -49,7 +51,17 @@ class FocusService : AccessibilityService() {
         scope.launch {
             engine.refresh()
             engine.session.map { it?.id }.distinctUntilChanged().collect {
-                if (it == null) clear()
+                if (it == null) {
+                    clear()
+                    monitor.retryWhenIdle()
+                }
+                else if (engine.current()?.source == com.bloqade.app.domain.Source.ROUTINE &&
+                    unlocked() && !monitor.focusResumed && monitor.status.value.connected) {
+                    focusIntent?.let { target ->
+                        monitor.awaitFocus(it)
+                        runCatching { startActivity(target) }.onFailure { monitor.failed() }
+                    }
+                }
             }
         }
         scope.launch {
@@ -79,62 +91,114 @@ class FocusService : AccessibilityService() {
         monitor.awaitFocus(null)
         pending?.cancel()
         pending = null
-        attempted = null
         foreground = null
     }
 
     private fun unlocked() = power?.isInteractive == true && keyguard?.isKeyguardLocked == false
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
-        val arrival = if (BuildConfig.DEBUG) SystemClock.elapsedRealtime() else 0L
         if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED ||
             !::policy.isInitialized || event.eventTime < lastEvent) return
-        lastEvent = event.eventTime
-        val pkg = event.packageName?.toString()
+        handleWindow(event.packageName?.toString(), event.className?.toString(), event.eventTime)
+    }
+
+    private fun handleWindow(pkg: String?, name: String?, timestamp: Long) {
+        val arrival = if (BuildConfig.DEBUG) SystemClock.elapsedRealtime() else 0L
+        val received = SystemClock.uptimeMillis()
+        val age = received - timestamp
         val probe = BuildConfig.DEBUG && pkg == "com.bloqade.probe"
         if (probe) Log.i("BloqBench", "event $arrival")
-        val name = event.className?.toString()
-        if (pkg == packageName) {
-            if (attempted != null && engine.current() != null &&
-                name != null && name == focusIntent?.component?.className) {
-                monitor.focused()
+        if (!unlocked()) {
+            clear()
+            // A new activity can arrive just before keyguard reports unlocked.
+            // Retain only the current event, briefly, never a pre-lock package.
+            if (!pkg.isNullOrBlank() && power?.isInteractive == true && age in 0..300 &&
+                engine.current() != null && !name.isNullOrBlank() && !name.startsWith("android.") &&
+                !name.endsWith("Dialog") && policy.blocks(engine.current(), pkg)) {
+                lastEvent = timestamp
+                pending = scope.launch {
+                    repeat(8) {
+                        delay(50)
+                        if (unlocked()) {
+                            if (SystemClock.uptimeMillis() - received < 650) {
+                                pending = null
+                                handleWindow(pkg, name, lastEvent)
+                            }
+                            return@launch
+                        }
+                    }
+                }
             }
+            return
+        }
+        // Popups and transient views aren't app changes. They must not cancel
+        // a pending redirect or refresh the lifetime of the last app event.
+        if (pkg.isNullOrBlank()) return
+        val active = engine.current()
+        if (active == null && engine.knownIdle()) return
+        if (active != null && pkg != foreground && pkg != packageName && !policy.blocks(active, pkg)) {
+            lastEvent = timestamp
             clear()
             return
         }
-        // Ignore outgoing window events while our destination is already
-        // resumed. A real switch can be handled immediately after onPause.
-        if (monitor.focusResumed) return
-        if (pkg.isNullOrBlank() || name.isNullOrBlank() || !unlocked() ||
+        if (name.isNullOrBlank() ||
             name.startsWith("android.widget.") || name.startsWith("android.view.") ||
-            name.endsWith("Dialog") || SystemClock.uptimeMillis() - lastEvent > 1500) {
+            name.endsWith("Dialog")) return
+        lastEvent = timestamp
+        receivedAt = received
+        if (age > 5000L) {
             clear()
+            if (policy.blocks(active, pkg)) monitor.failed()
             return
         }
-        if (pkg == foreground && pending?.isActive == true) return
-        if (pkg != foreground) clear()
+        if (pkg == packageName) {
+            // An activity event is not proof of window focus. Preserve the
+            // verification deadline until onWindowFocusChanged acknowledges it.
+            pending?.cancel()
+            pending = null
+            foreground = null
+            return
+        }
+        // Never carry an acknowledgement across a new departure, even if
+        // Android did not emit a window event for our own activity.
+        if (pkg == foreground && pending?.isActive == true &&
+            departure == monitor.departure && !monitor.delivered) return
+        clear()
         foreground = pkg
+        departure = monitor.departure
         pending = scope.launch {
-            val session = engine.refresh() ?: return@launch
+            // Under load, the main thread can receive a batch of delayed events.
+            // Let a newer foreground or allowlisted app supersede this one.
+            if (age > 1500L) delay(100)
+            val session = engine.current() ?: engine.refresh() ?: return@launch
             ensureActive()
-            if (attempted == session.id || !policy.blocks(session, pkg)) return@launch
+            if (!policy.blocks(session, pkg)) return@launch
             // Unknown system surfaces without a launcher entry are never redirected.
-            if (packageManager.getLaunchIntentForPackage(pkg) == null) return@launch
+            val launchable = withContext(Dispatchers.IO) {
+                try { packageManager.getLaunchIntentForPackage(pkg) != null }
+                catch (_: SecurityException) { false }
+            }
+            if (!launchable || foreground != pkg || !unlocked()) return@launch
+            if (!awaitDeparture({ monitor.focusResumed }, {
+                foreground == pkg && engine.current()?.id == session.id &&
+                    SystemClock.uptimeMillis() - receivedAt <= 1500 && unlocked()
+            })) return@launch
+            departure = monitor.departure
             val launchIntent = focusIntent ?: return@launch monitor.failed()
             val target = if (BuildConfig.DEBUG && session.source == com.bloqade.app.domain.Source.TEST) {
                 Intent(launchIntent).setClassName(packageName, "$packageName.ui.debug.DebugActivity")
             } else launchIntent
-            attempted = session.id
             monitor.awaitFocus(session.id)
             val exhausted = redirect(stillBlocked = {
                 monitor.refresh()
                 val health = monitor.status.value
                 val live = engine.current()
-                !monitor.focusResumed && !monitor.delivered && foreground == pkg && unlocked() && health.enabled && health.connected &&
+                departure == monitor.departure && !monitor.focusResumed && !monitor.delivered &&
+                    foreground == pkg && unlocked() && health.enabled && health.connected &&
                     live?.id == session.id && policy.blocks(live, pkg) &&
                     engine.current()?.id == session.id
             }, launch = {
-                if (SystemClock.uptimeMillis() - lastEvent > 1500) {
+                if (SystemClock.uptimeMillis() - receivedAt > 1500) {
                     monitor.failed()
                     return@redirect
                 }

@@ -14,7 +14,7 @@ interface SessionStore {
 }
 
 enum class Status { ACTIVE, EXPIRED, REDEEMED }
-enum class Source { TEST, QUICK_BLOCK }
+enum class Source { TEST, QUICK_BLOCK, ROUTINE }
 
 data class Session(
     val id: String,
@@ -24,7 +24,9 @@ data class Session(
     val end: Long,
     val anchor: Reading,
     val allowed: Set<String>,
-    val status: Status = Status.ACTIVE
+    val status: Status = Status.ACTIVE,
+    // Each clock correction records elapsed focus and the wall clock from that point on.
+    val corrections: String = ""
 ) {
     private val bound get() = (end - anchor.wall).coerceIn(0L, duration)
 
@@ -41,20 +43,35 @@ data class Session(
         val left = remaining(now)
         return when {
             left == 0L -> copy(status = Status.EXPIRED)
+            abs(end - now.wall - left) >= 5_000 -> {
+                val offset = duration - left
+                val point = "$offset:${now.wall}"
+                val previous = corrections.substringAfterLast(';').substringBefore(':').toLongOrNull()
+                val changes = when {
+                    previous == offset -> corrections.substringBeforeLast(';', "").let {
+                        if (it.isEmpty()) point else "$it;$point"
+                    }
+                    corrections.isEmpty() -> point
+                    else -> "$corrections;$point"
+                }
+                copy(anchor = now, end = now.wall + left, corrections = changes)
+            }
             now.boot != anchor.boot || now.elapsed < anchor.elapsed ||
-                abs(end - now.wall - left) >= 5_000 ->
-                copy(anchor = now, end = now.wall + left)
+                now.elapsed - anchor.elapsed >= CHECKPOINT_MS ->
+                copy(anchor = now.copy(wall = end - left))
             else -> this
         }
     }
 
     companion object {
+        const val CHECKPOINT_MS = 60_000L
         const val STANDARD_MAX = 180
         const val QUICK_MAX = 720
         const val MAX_APPS = 9
 
         fun start(minutes: Int, packages: Set<String>, now: Reading,
                   source: Source = Source.TEST, extendedConfirmed: Boolean = false): Session {
+            require(source != Source.ROUTINE)
             val quick = source == Source.QUICK_BLOCK
             require(minutes in 1..if (quick && extendedConfirmed) QUICK_MAX else STANDARD_MAX)
             require(!quick || packages.size <= MAX_APPS)

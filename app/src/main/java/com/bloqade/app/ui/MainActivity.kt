@@ -1,5 +1,7 @@
 package com.bloqade.app.ui
 
+import com.bloqade.app.ui.theme.QuickGrey
+
 import android.content.Intent
 import android.os.Bundle
 import android.provider.Settings
@@ -25,6 +27,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bloqade.app.blocking.policy.Health
 import com.bloqade.app.core.permissions.ProtectionMonitor
@@ -50,13 +55,24 @@ class MainActivity : ComponentActivity() {
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        if (hasFocus) monitor.focused()
+        if (hasFocus) {
+            hideStatusBar()
+            monitor.focused()
+        }
+    }
+
+    private fun hideStatusBar() {
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            hide(WindowInsetsCompat.Type.statusBars())
+        }
     }
 
     override fun onResume() {
         super.onResume()
         monitor.activityResumed()
         model.resume()
+        model.checkRoutines()
     }
 
     override fun onPause() {
@@ -67,6 +83,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(SystemBarStyle.dark(0), SystemBarStyle.dark(0))
+        hideStatusBar()
         setContent {
             BloqadeTheme(darkTheme = true) {
                 val timer by model.countdown.collectAsStateWithLifecycle()
@@ -93,15 +110,32 @@ class MainActivity : ComponentActivity() {
                                 .safeDrawingPadding().clickable { model.prompt.value = Prompt.Access }
                                 .padding(12.dp), color = bloqadeColors.accent)
                         }
+                    } else if (failed && live == null) {
+                        Column(Modifier.align(Alignment.Center).padding(24.dp)) {
+                            Text("Could not verify your saved session.", color = bloqadeColors.text)
+                            Action("Retry") { model.resume(); model.checkRoutines() }
+                        }
                     } else if (ready && live == null) {
                         QuickSetup(model, apps)
                     }
                     val dialog by model.prompt.collectAsStateWithLifecycle()
                     val dismiss = { model.prompt.value = null }
                     when (val p = dialog) {
+                        is Prompt.RoutineError -> Panel("Routines", dismiss) {
+                            Text(p.reason, color = bloqadeColors.text)
+                        }
+                        Prompt.AlarmAccess -> Panel("Alarms & reminders", dismiss) {
+                            Text("Allow precise alarms for on-time routine starts. Return here and switch the routine on.", color = bloqadeColors.text)
+                            Action("Open alarm settings") {
+                                dismiss()
+                                if (android.os.Build.VERSION.SDK_INT >= 31) runCatching { startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                                    android.net.Uri.parse("package:$packageName"))) }
+                                    .onFailure { notice("Open Alarms & reminders in Android Settings") }
+                            }
+                        }
                         Prompt.Access -> Panel("Blocking access", dismiss) {
-                            Text("bloqade uses Accessibility to detect app switches and redirect blocked apps. It checks window metadata only. Screen contents and typed text stay private. You can disable access at any time. Enable bloqade and wait for it to connect.", color = bloqadeColors.text)
-                            Action("Open Accessibility Settings") {
+                            Text("bloqade uses Accessibility to detect app switches and redirect blocked apps. It checks app package names and window classes on this device. It does not save or share your app switches, read screen contents or collect typed text. You can disable access at any time. Enable bloqade and wait for it to connect.", color = bloqadeColors.text)
+                            Action("Agree and open Accessibility Settings") {
                                 dismiss()
                                 runCatching { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
                                     .onFailure { notice("Open Accessibility in Android Settings") }
@@ -146,8 +180,14 @@ private fun QuickSetup(model: QuickViewModel, apps: List<LauncherApp>) {
     val folders by model.folders.collectAsStateWithLifecycle()
     val balance by model.balance.collectAsStateWithLifecycle()
     val chosen by model.useSelection.collectAsStateWithLifecycle()
+    val routines by model.routines.collectAsStateWithLifecycle()
     var picking by rememberSaveable { mutableStateOf(false) }
-    IdleScreen(model::request, { picking = true }, busy, model.receipts, folders?.index.takeIf { chosen }) { w, h ->
+    val protection by model.protection.collectAsStateWithLifecycle()
+    IdleScreen(model::request, { picking = true }, busy, model.receipts, folders?.index.takeIf { chosen },
+        suitcaseNames = folders?.slots?.map { it.name }.orEmpty(),
+        routines = routines, editRoutine = model::editRoutine,
+        analytics = model.analytics, requestProtection = { model.prompt.value = Prompt.Access },
+        protectionHealth = protection.health(false)) { w, h ->
         folders?.let { SuitcasePage(it, apps, balance, busy, model, w, h) }
     }
     val all = folders ?: return
@@ -177,7 +217,7 @@ private fun QuickSetup(model: QuickViewModel, apps: List<LauncherApp>) {
 private fun SuitcaseOption(slot: Int?, label: String, selected: Boolean, enabled: Boolean, pick: () -> Unit) {
     val ink = if (selected) bloqadeColors.accent else bloqadeColors.text
     val shape = RoundedCornerShape(16.dp)
-    Row(Modifier.fillMaxWidth().clip(shape).background(Color.White.copy(alpha = .035f))
+    Row(Modifier.fillMaxWidth().clip(shape).background(QuickGrey.tile)
         .then(if (selected) Modifier.border(1.dp, ink, shape) else Modifier)
         .selectable(selected, enabled, Role.RadioButton, onClick = pick)
         .heightIn(min = 72.dp).padding(horizontal = 14.dp, vertical = 10.dp),
@@ -192,8 +232,42 @@ private fun SuitcaseOption(slot: Int?, label: String, selected: Boolean, enabled
 }
 
 @Composable
+internal fun HideDialogStatusBar() {
+    val view = androidx.compose.ui.platform.LocalView.current
+    DisposableEffect(view) {
+        // Modal sheets have a different window from the activity. Wait for attach
+        // before requesting insets, including the first layout after show().
+        val hide = Runnable {
+            if (view.isAttachedToWindow) {
+                val dialog = generateSequence(view as android.view.View?) { it.parent as? android.view.View }
+                    .filterIsInstance<androidx.compose.ui.window.DialogWindowProvider>().firstOrNull()
+                val window = dialog?.window
+                if (window != null) {
+                    @Suppress("DEPRECATION")
+                    window.addFlags(android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN)
+                    WindowCompat.getInsetsController(window, window.decorView).apply {
+                        systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                        hide(WindowInsetsCompat.Type.statusBars())
+                    }
+                } else if (android.os.Build.VERSION.SDK_INT >= 30) {
+                    view.windowInsetsController?.hide(android.view.WindowInsets.Type.statusBars())
+                }
+            }
+        }
+        val listener = android.view.ViewTreeObserver.OnWindowFocusChangeListener { if (it) view.post(hide) }
+        view.viewTreeObserver.addOnWindowFocusChangeListener(listener)
+        view.post(hide)
+        onDispose {
+            view.removeCallbacks(hide)
+            if (view.viewTreeObserver.isAlive) view.viewTreeObserver.removeOnWindowFocusChangeListener(listener)
+        }
+    }
+}
+
+@Composable
 internal fun Panel(title: String, dismiss: () -> Unit, suitcaseSlot: Int? = null, body: @Composable ColumnScope.() -> Unit) {
     Dialog(onDismissRequest = dismiss) {
+        HideDialogStatusBar()
         Column(Modifier.fillMaxWidth().background(bloqadeColors.surface, RoundedCornerShape(24.dp))
             .padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {

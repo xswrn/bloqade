@@ -63,8 +63,9 @@ internal class Axis(initial: Int, val low: Int, val high: Int, val scope: Corout
 @Composable
 internal fun feedback(enabled: Boolean): (Int) -> Unit {
     val view = LocalView.current
-    return remember(view,enabled) {
-        { kind -> if (enabled) view.performHapticFeedback(kind) }
+    val settings = com.bloqade.app.ui.settings.LocalFeedback.current
+    return remember(view,enabled,settings) {
+        { kind -> if (enabled && settings?.haptics != false) view.performHapticFeedback(kind) }
     }
 }
 
@@ -119,9 +120,10 @@ internal fun Modifier.mechanicalDrag(axis: Axis, distance: Float, enabled: Boole
 @Composable
 internal fun mechanicalClick(buzz: (Int) -> Unit): () -> Unit {
     val view = LocalView.current
-    return remember(view, buzz) {
+    val settings = com.bloqade.app.ui.settings.LocalFeedback.current
+    return remember(view, buzz, settings) {
         {
-            view.playSoundEffect(android.view.SoundEffectConstants.CLICK)
+            if (settings?.sound != false) view.playSoundEffect(android.view.SoundEffectConstants.CLICK)
             buzz(click)
         }
     }

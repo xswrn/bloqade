@@ -47,17 +47,54 @@ class SessionDnd @Inject constructor(
     private val feedback = MutableSharedFlow<String>(extraBufferCapacity = 4)
     val notices = feedback.asSharedFlow()
 
+    private val alarms = app.getSystemService(AlarmManager::class.java)
+    private val expiry = PendingIntent.getBroadcast(app, 3,
+        Intent(app, com.bloqade.app.blocking.engine.RoutineReceiver::class.java)
+            .setAction("com.bloqade.app.DND_END"), PendingIntent.FLAG_IMMUTABLE)
+    private var armed = -1L
+
+    private fun scheduleCleanup(owner: String?, access: Boolean) {
+        if (owner == null || !access) {
+            if (armed != 0L) alarms.cancel(expiry)
+            armed = 0L
+            return
+        }
+        val session = engine.current()?.takeIf { it.id == owner }
+        val now = android.os.SystemClock.elapsedRealtime()
+        val at = now + (session?.let { engine.remaining(it) } ?: 60_000L)
+        if (armed > now && kotlin.math.abs(armed - at) < 1000L) return
+        if (android.os.Build.VERSION.SDK_INT < 31 || alarms.canScheduleExactAlarms()) {
+            try {
+                alarms.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, at, expiry)
+                armed = at
+                return
+            } catch (_: SecurityException) { /* permission changed */ }
+        }
+        alarms.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, at, expiry)
+        armed = at
+    }
+
+    suspend fun reconcile() = sync(null, null)
+
     fun observe() {
         androidx.core.content.ContextCompat.registerReceiver(app, object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) = refresh()
         }, IntentFilter().apply {
             addAction(ACTION_INTERRUPTION_FILTER_CHANGED)
             addAction(ACTION_NOTIFICATION_POLICY_ACCESS_GRANTED_CHANGED)
-            addAction(ACTION_AUTOMATIC_ZEN_RULE_STATUS_CHANGED)
+            if (android.os.Build.VERSION.SDK_INT >= 30) addAction(ACTION_AUTOMATIC_ZEN_RULE_STATUS_CHANGED)
         }, androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
         scope.launch {
             engine.refresh()
-            engine.session.map { it?.id }.distinctUntilChanged().collect { sync(null, null) }
+            engine.session.map { it?.id }.distinctUntilChanged().collect { session ->
+                sync(null, null)
+                val prefs = app.getSharedPreferences("protection", Context.MODE_PRIVATE)
+                if (session != null && prefs.getBoolean("automatic", false) &&
+                    prefs.getString("attempted", null) != session && nm.isNotificationPolicyAccessGranted) {
+                    prefs.edit().putString("attempted", session).apply()
+                    sync(session, true)
+                }
+            }
         }
     }
 
@@ -108,10 +145,12 @@ class SessionDnd @Inject constructor(
                             nm.setAutomaticZenRuleState(rule, Condition(key, "Focus", Condition.STATE_TRUE))
                     }
                 }
+                scheduleCleanup(owner, access)
                 reading.value = DndReading(access, nm.currentInterruptionFilter, access && owner != null)
             } catch (e: RuntimeException) {
                 reading.value = DndReading(false, runCatching { nm.currentInterruptionFilter }
                     .getOrDefault(INTERRUPTION_FILTER_UNKNOWN))
+                runCatching { scheduleCleanup(saved.getString("session", null), nm.isNotificationPolicyAccessGranted) }
                 feedback.tryEmit("Check Do Not Disturb access in Settings")
             }
         }

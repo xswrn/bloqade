@@ -45,19 +45,23 @@ private fun Console(now: LocalDateTime, state: FocusScreenState, modifier: Modif
                     changeDnd: ((Boolean) -> Unit)?, launch: ((String) -> Unit)?) {
     val colors = bloqadeColors
     val scope = rememberCoroutineScope()
+    val widgetList = androidx.compose.foundation.lazy.rememberLazyListState()
+    val appsList = androidx.compose.foundation.lazy.rememberLazyListState()
+    val widgetViews = rememberWidgetViews()
     val nav = remember { Axis(state.page,-1,1,scope,Motion.slider) }
     val dock = remember { Axis(if (state.dockOpen) 1 else 0,0,1,scope,Motion.dock) }
     var expanded by rememberSaveable { mutableStateOf(state.expanded) }
     var simulated by rememberSaveable { mutableStateOf(state.dndEnabled) }
     val unfold = animateFloatAsState(if (expanded) 1f else 0f, Motion.timer,label="Timer")
     val buzz = feedback(state.haptics)
+    val ambient = rememberAmbient()
     val snap = mechanicalClick(buzz)
-    val resources = LocalContext.current.resources
+    val resources = androidx.compose.ui.platform.LocalResources.current
     var open by rememberSaveable { mutableStateOf(state.previewPaper) }
     var presenting by remember { mutableStateOf(open) }
     val progress = remember { Animatable(0f) }
     val stock by produceState<TicketStock?>(TicketStock.cached, expanded, presenting) {
-        if (expanded || presenting) value = TicketStock.obtain(resources)
+        value = if (expanded || presenting) TicketStock.obtain(resources) else null
     }
     val details = state.ticketData ?: remember(state.duration) { TicketData("Quick Block", state.duration) }
     val liveTicket = LocalRedemption.current != null
@@ -98,6 +102,12 @@ private fun Console(now: LocalDateTime, state: FocusScreenState, modifier: Modif
             onDragStopped={ settleDock(dock.destination(-it/dockPx)) })
         val fixed = Modifier.fillMaxSize()
         val center = minOf(h*.797f,h-bottom-scale*.34f)
+        val left = safe.calculateLeftPadding(LayoutDirection.Ltr)
+        val padding = PaddingValuesForFlow(safe.calculateTopPadding(),bottom,right,maxOf(left,right))
+        val density = LocalDensity.current
+        val space = remember(notch,anchor,center,edge,padding,nav.target,density) {
+            with(density) { flowSpace(notch,anchor,center,scale,edge,padding,nav.target) }
+        }
         val diameter = scale*.19f
         val hideConsole = if (presenting) Modifier.clearAndSetSemantics { } else Modifier
         Box(fixed.then(hideConsole).graphicsLayer {
@@ -107,14 +117,14 @@ private fun Console(now: LocalDateTime, state: FocusScreenState, modifier: Modif
         }) {
             BloqadeDotGridBackground(fixed.clip(androidx.compose.foundation.shape.RoundedCornerShape(scale*.13f))) {
                 when (nav.target) {
-                    -1 -> Widgets()
-                    1 -> Allowed(state.apps, launch)
+                    -1 -> Widgets(space,widgetList,widgetViews)
+                    1 -> Allowed(state.apps, launch,space,appsList)
                     else -> FocusTimeLayer(now)
                 }
             }
             ConsoleFrame(dockHeight) { dock.value }
             val cap = (scale*.143f).coerceIn(46.dp,66.dp)
-            DndCapsule(changeDnd?.let { state.dndEnabled } ?: simulated, cap,
+            if (nav.target == 0) DndCapsule(changeDnd?.let { state.dndEnabled } ?: simulated, cap,
                 Modifier.align(Alignment.TopEnd).offset(-(right+w*.057f),maxOf(safe.calculateTopPadding()+2.dp,h*.084f)),
                 state.dndKnown,buzz,changeDnd ?: { simulated=it })
             FocusNavigationNotch(notch, edge, right, nav, dock, snap,
@@ -126,7 +136,9 @@ private fun Console(now: LocalDateTime, state: FocusScreenState, modifier: Modif
                 val boundary = maxOf(edge, notch.width - shift)
                 IntOffset(-(right + boundary + notch.indicatorGap).roundToPx(),
                     (anchor + notch.travel * nav.value - notch.dot / 2).roundToPx())
-            }.size(notch.dot)) { drawCircle(colors.accent) }
+            }.size(notch.dot).graphicsLayer { alpha = dock.value.segment(.35f,1f) }) {
+                drawCircle(colors.accent)
+            }
 
             if (expanded || dock.target==1) Box(fixed.pointerInput(expanded,dock.target) {
                 detectTapGestures { if (expanded) collapse() else settleDock(0) }
@@ -160,7 +172,7 @@ private fun Console(now: LocalDateTime, state: FocusScreenState, modifier: Modif
                 .then(if (dock.target==0) gesture else Modifier))
             if (dock.value > 0f || dock.target == 1) UtilityDock(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(dockHeight)
                 .graphicsLayer { translationY = size.height*(1-dock.value) }.then(gesture)
-                .padding(bottom=bottom), buzz)
+                .padding(bottom=bottom), buzz, ambient)
         }
         if (presenting) {
             val material = stock

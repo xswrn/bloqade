@@ -28,7 +28,7 @@ On each supported phone, repeat each supported launch route 20 times. Target 20/
 
 - [ ] Verify all seven presets and 1, 180, 181 and 720 minute boundaries. Reject 721. Test cancelled extension, confirmed extension, restart and a next schedule that limits the extension.
 - [ ] Reject a fourth suitcase, ninth selected app and fourth schedule. Delete a linked suitcase during a block. Verify current access persists and the next run allows essentials only.
-- [ ] Test a Sunday overnight weekly schedule against a Monday one-time start. Reject overlapping Quick Blocks and schedules. Editing an active schedule must leave the running timer intact.
+- [ ] Test a Sunday overnight weekly schedule against a Monday weekly start. Reject overlapping Quick Blocks and schedules. Verify a locked routine cannot be disabled or changed through its linked suitcase. Enable during the lock window and verify the next eligible start.
 - [ ] Restore the same account on another device before and after spending. Verify no duplicate grant. Test simultaneous redemption, partial cuts, hint animation and expiry during a cut.
 - [ ] Verify DND restoration on both exit paths and preservation of independent user changes. Deny calendar access and test ambient sound and blocking separately.
 - [ ] Verify Home keeps the installed launcher. Check slider destinations, blank dock dismissal by both gestures and stable clock position.

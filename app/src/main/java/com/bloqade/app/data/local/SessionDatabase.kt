@@ -15,11 +15,47 @@ data class SessionRow(
     @PrimaryKey val slot: Int = 1,
     val id: String, val source: Source, val start: Long, val duration: Long,
     val end: Long, val wall: Long, val elapsed: Long, val boot: Int?,
-    val packages: String, val status: Status
+    val packages: String, val status: Status,
+    @ColumnInfo(defaultValue = "''") val corrections: String = ""
 )
+
+@Entity(tableName = "routine_runs")
+data class RoutineRun(@PrimaryKey val occurrence: String)
+
+@Entity(tableName = "focus_intervals")
+data class FocusInterval(@PrimaryKey val id: String, val started: Long, val finished: Long,
+    @ColumnInfo(defaultValue = "''") val corrections: String = "")
 
 @Dao
 interface SessionDao {
+    // Existing intervals are authoritative. Only recover older records when
+    // their identity is absent from the interval table.
+    @Query("""
+        SELECT f.id, f.started, f.finished, r.sessionId IS NOT NULL AS early, f.corrections
+        FROM focus_intervals f LEFT JOIN redemptions r ON r.sessionId=f.id
+        UNION ALL
+        SELECT sessionId AS id, start AS started, MAX(start,MIN(start+duration,redeemedAt)) AS finished, 1 AS early, '' AS corrections
+        FROM redemptions WHERE source IN ('QUICK_BLOCK','ROUTINE')
+            AND sessionId NOT IN (SELECT id FROM focus_intervals)
+        UNION ALL
+        SELECT id, `end`-duration AS started, `end` AS finished, 0 AS early, corrections
+        FROM session WHERE status='EXPIRED' AND source IN ('QUICK_BLOCK','ROUTINE')
+            AND id NOT IN (SELECT id FROM focus_intervals)
+            AND id NOT IN (SELECT sessionId FROM redemptions)
+    """)
+    fun analytics(): Flow<List<AnalyticsRecord>>
+
+    @Upsert suspend fun log(interval: FocusInterval)
+
+    @Query("SELECT * FROM focus_intervals WHERE finished > :since ORDER BY finished DESC")
+    suspend fun intervals(since: Long): List<FocusInterval>
+
+    @Query("SELECT EXISTS(SELECT 1 FROM routine_runs WHERE occurrence = :key)")
+    suspend fun ran(key: String): Boolean
+
+    @Insert
+    suspend fun record(run: RoutineRun)
+
     @Query("SELECT * FROM session WHERE slot = 1")
     suspend fun read(): SessionRow?
 
@@ -63,7 +99,33 @@ val ticketMigration = object : Migration(1,2) {
     }
 }
 
-@Database(entities = [SessionRow::class, Wallet::class, Redemption::class], version = 2, exportSchema = false)
+val routineMigration = object : Migration(2, 3) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("CREATE TABLE routine_runs (occurrence TEXT NOT NULL PRIMARY KEY)")
+    }
+}
+
+val focusMigration = object : Migration(3, 4) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("CREATE TABLE focus_intervals (id TEXT NOT NULL PRIMARY KEY, started INTEGER NOT NULL, finished INTEGER NOT NULL)")
+    }
+}
+
+val recoveryMigration = object : Migration(4, 5) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE session ADD COLUMN corrections TEXT NOT NULL DEFAULT ''")
+        db.execSQL("ALTER TABLE focus_intervals ADD COLUMN corrections TEXT NOT NULL DEFAULT ''")
+        // Rescue legacy history before the single live slot is overwritten.
+        db.execSQL("INSERT OR IGNORE INTO focus_intervals(id, started, finished) " +
+            "SELECT id, `end`-duration, `end` FROM session WHERE status='EXPIRED' " +
+            "AND source IN ('QUICK_BLOCK','ROUTINE') AND id NOT IN (SELECT sessionId FROM redemptions)")
+        db.execSQL("INSERT OR IGNORE INTO focus_intervals(id, started, finished) " +
+            "SELECT sessionId, start, MAX(start,MIN(start+duration,redeemedAt)) FROM redemptions " +
+            "WHERE source IN ('QUICK_BLOCK','ROUTINE')")
+    }
+}
+
+@Database(entities = [SessionRow::class, Wallet::class, Redemption::class, RoutineRun::class, FocusInterval::class], version = 5, exportSchema = true)
 abstract class SessionDatabase : RoomDatabase() {
     abstract fun tickets(): TicketDao
     abstract fun sessions(): SessionDao
@@ -100,8 +162,12 @@ class RoomSessionStore @Inject constructor(private val db: SessionDatabase) : Se
                 val time = Instant.ofEpochMilli(reading.wall).atZone(ZoneId.systemDefault())
                 val receipt = Receipt(session.id,UUID.randomUUID().toString(),a.key,
                     session.title,session.source.name,session.start,session.duration,
-                    a.acquisition,null,null,reading.wall,time.offset.totalSeconds,time.zone.id)
+                    a.acquisition,a.amount,a.currency,reading.wall,time.offset.totalSeconds,time.zone.id)
                 dao.insert(Redemption(receipt))
+                if (session.source != Source.TEST) {
+                    val elapsed = session.duration - session.remaining(reading)
+                    db.sessions().log(FocusInterval(session.id, session.start, session.start + elapsed, session.corrections))
+                }
                 // Last check inside Room, before returning to commit. Throw to roll back all writes.
                 if (session.remaining(clock.now()) <= 0) throw DeadlinePassed()
                 receipt
@@ -114,13 +180,21 @@ class RoomSessionStore @Inject constructor(private val db: SessionDatabase) : Se
         return db.sessions().read()?.let {
         Session(it.id, it.source, it.start, it.duration, it.end,
             Reading(it.wall, it.elapsed, it.boot),
-            Session.snapshot(it.packages.lines().filter(String::isNotEmpty)), it.status)
+            Session.snapshot(it.packages.lines().filter(String::isNotEmpty)), it.status, it.corrections)
     }
 
     }
 
     override suspend fun save(session: Session) = with(session) {
-        db.sessions().write(SessionRow(1, id, source, start, duration, end,
-            anchor.wall, anchor.elapsed, anchor.boot, allowed.joinToString("\n"), status))
+        val row = SessionRow(1, id, source, start, duration, end,
+            anchor.wall, anchor.elapsed, anchor.boot, allowed.joinToString("\n"), status, corrections)
+        if (status == Status.EXPIRED && source != Source.TEST) db.withTransaction {
+            db.sessions().log(FocusInterval(id, start, start + duration, corrections))
+            db.sessions().write(row)
+        } else if (source == Source.ROUTINE) db.withTransaction {
+            // Keep the occurrence even after redemption or replacement of the session row.
+            if (db.sessions().read()?.id != id) db.sessions().record(RoutineRun(id))
+            db.sessions().write(row)
+        } else db.sessions().write(row)
     }
 }

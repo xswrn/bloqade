@@ -1,5 +1,7 @@
 package com.bloqade.app.ui
 
+import com.bloqade.app.ui.theme.QuickGrey
+
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -27,9 +29,9 @@ import com.bloqade.app.domain.Session
 import com.bloqade.app.ui.theme.*
 import kotlinx.coroutines.*
 
-private val graphite = Color(0xff222222)
-private val muted = Color(0xffaba9a5)
-private val outline = Color(0xff343434)
+private val graphite = QuickGrey.tile
+private val muted = QuickGrey.secondary
+private val outline = QuickGrey.outline
 
 @Composable
 private fun Label(value: String, size: Int, modifier: Modifier = Modifier,
@@ -109,7 +111,7 @@ internal fun SuitcasePage(all: Suitcases, apps: List<LauncherApp>, balance: Int,
                             dialog = if (pkg == null) "apps" else "remove"
                         }, horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center) {
-                            if (pkg == null) Label("+", 27, color = Color(0xff777774))
+                            if (pkg == null) Label("+", 27, color = QuickGrey.muted)
                             else {
                                 AppSymbol(pkg, (folderHeight * .151f).coerceAtMost(64.dp))
                                 Label(label, 12, Modifier.padding(horizontal = 4.dp, vertical = 3.dp))
@@ -213,7 +215,7 @@ private fun AppSymbol(pkg: String, diameter: Dp) {
             }.getOrNull()
         }
     }
-    Box(Modifier.size(diameter).background(Color(0xff141414), CircleShape), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(diameter).background(QuickGrey.surface, CircleShape), contentAlignment = Alignment.Center) {
         val icon = image
         if (icon == null) Label("·", 16)
         else Image(icon, null, Modifier.fillMaxSize(.68f).clip(CircleShape),
@@ -221,7 +223,7 @@ private fun AppSymbol(pkg: String, diameter: Dp) {
     }
 }
 
-private fun Modifier.folder(slot: Int) = drawWithCache {
+internal fun Modifier.folder(slot: Int) = drawWithCache {
     val w = size.width
     val h = size.height
     val step = w / 3
@@ -261,7 +263,7 @@ private fun Modifier.folder(slot: Int) = drawWithCache {
     val front = Path.combine(PathOperation.Union, body, tabs[slot])
     onDrawBehind {
         for (i in tabs.indices) if (i != slot) {
-            drawPath(tabs[i], Color(0xff171717))
+            drawPath(tabs[i], QuickGrey.track)
             drawPath(tabs[i], outline, style = pen)
         }
         drawPath(front, graphite)
@@ -286,7 +288,7 @@ private fun Modifier.strip() = drawWithCache {
         drawPath(ticket, outline, style = border)
         for (i in 1..2) {
             val x = size.width * i / 3
-            drawLine(Color(0xff555555), Offset(x, r), Offset(x, size.height-r),
+            drawLine(QuickGrey.muted, Offset(x, r), Offset(x, size.height-r),
                 1.dp.toPx(), pathEffect = dash)
         }
     }

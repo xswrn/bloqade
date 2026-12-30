@@ -23,6 +23,21 @@ class BlockingPolicy(private val essentials: Set<String>) {
         session != null && !pkg.isNullOrBlank() && pkg !in essentials && pkg !in session.allowed
 }
 
+// The window event can arrive before Activity.onPause. Only wait through
+// this transition, never redirect from a stale event or while still resumed.
+internal suspend fun awaitDeparture(
+    resumed: () -> Boolean,
+    stillCurrent: () -> Boolean,
+    pause: suspend () -> Unit = { delay(32) }
+): Boolean {
+    repeat(12) {
+        if (!stillCurrent()) return false
+        if (!resumed()) return true
+        pause()
+    }
+    return stillCurrent() && !resumed()
+}
+
 // Called on the service's main dispatcher. Never suspend between a guard and its action.
 suspend fun redirect(
     stillBlocked: () -> Boolean,

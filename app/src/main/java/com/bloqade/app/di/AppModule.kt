@@ -30,7 +30,7 @@ object AppModule {
 
     @Provides @Singleton
     fun database(@ApplicationContext context: Context): SessionDatabase =
-        Room.databaseBuilder(context, SessionDatabase::class.java, "focus.db").addMigrations(ticketMigration).build()
+        Room.databaseBuilder(context, SessionDatabase::class.java, "focus.db").addMigrations(ticketMigration, routineMigration, focusMigration, recoveryMigration).build()
 
     @Provides fun store(room: RoomSessionStore): SessionStore = room
 }

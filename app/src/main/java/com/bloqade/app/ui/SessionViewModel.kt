@@ -17,7 +17,11 @@ abstract class SessionViewModel(
     val dnd: com.bloqade.app.core.permissions.SessionDnd,
     protected val monitor: ProtectionMonitor
 ) : ViewModel() {
-    val balance = engine.balance.stateIn(viewModelScope, SharingStarted.Eagerly, -1)
+    val balance = engine.balance.retryWhen { cause, attempt ->
+        if (cause !is android.database.sqlite.SQLiteException) return@retryWhen false
+        delay(minOf(30_000L, (attempt + 1) * 2000L))
+        true
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, -1)
     val receipts = engine.history
     // A frozen presentation is retained during the commit and receipt animation only.
     val presentation = MutableStateFlow<Countdown?>(null)
@@ -51,7 +55,7 @@ abstract class SessionViewModel(
                         break
                     }
                     send(Countdown(session, displaySeconds(ms), ms))
-                    delay(minOf(500L, ms))
+                    delay(minOf(1000L, ms))
                 }
             } else send(Countdown())
         }
@@ -64,7 +68,13 @@ abstract class SessionViewModel(
             }
         }
         viewModelScope.launch {
-            preferences.selection.catch { message.value = "Could not load selection" }
+            preferences.selection.retryWhen { error, attempt ->
+                if (error !is java.io.IOException) return@retryWhen false
+                message.value = "Could not load selection"
+                selection.value = null
+                delay(minOf(30_000L, (attempt + 1) * 2000L))
+                true
+            }
                 .collect { selection.value = it }
         }
     }

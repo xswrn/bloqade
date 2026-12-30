@@ -19,7 +19,9 @@ class SessionEngine @Inject constructor(
     val session = state.asStateFlow()
     private val fault = MutableStateFlow(false)
     val storageFailed = fault.asStateFlow()
-    private var loaded = false
+    @Volatile private var loaded = false
+
+    fun knownIdle() = loaded && !mutex.isLocked && !fault.value && state.value == null
     private var expiry: Job? = null
 
     fun remaining(session: Session) = session.remaining(clock.now())
@@ -57,6 +59,16 @@ class SessionEngine @Inject constructor(
                            protectionReady: () -> Boolean): Boolean =
         commit(minutes, Session.snapshot(allowed), Source.QUICK_BLOCK, extendedConfirmed, protectionReady)
 
+    suspend fun startRoutine(key: String, end: Long, packages: Set<String>, ready: () -> Boolean): Boolean = serialized {
+        if (reconcile() != null || !loaded || !ready()) return@serialized false
+        val now = clock.now()
+        if (end <= now.wall || packages.size > Session.MAX_APPS) return@serialized false
+        val next = Session(key, Source.ROUTINE, now.wall, end - now.wall, end, now, Session.snapshot(packages))
+        if (!persist(next)) return@serialized false
+        publish(next)
+        true
+    }
+
     private suspend fun commit(minutes: Int, allowed: Set<String>, source: Source,
                                confirmed: Boolean, ready: () -> Boolean): Boolean = serialized {
         if (reconcile() != null || !loaded) return@serialized false
@@ -89,7 +101,11 @@ class SessionEngine @Inject constructor(
             if (state.value == null) loaded = false
             return current()
         }
-        if (state.value != next) publish(next)
+        if (state.value != next) {
+            if (state.value?.id == next.id && state.value?.end == next.end &&
+                state.value?.anchor?.boot == next.anchor.boot) state.value = next
+            else publish(next)
+        }
         return current()
     }
 
@@ -106,8 +122,14 @@ class SessionEngine @Inject constructor(
         expiry?.cancel()
         state.value = next
         if (next != null) expiry = scope.launch {
-            delay(remaining(next))
-            refresh()
+            // This timer never wakes a sleeping phone. Checkpoints bound recovery
+            // across reboot, while remaining() always uses elapsed time on this boot.
+            while (isActive && state.value?.id == next.id) {
+                val left = remaining(next)
+                delay(minOf(left, Session.CHECKPOINT_MS))
+                refresh()
+                if (left == 0L) break
+            }
         }
     }
 }

@@ -34,9 +34,10 @@ internal fun SessionHome(model: SessionViewModel, timer: Countdown, labels: Map<
     DisposableEffect(action) {
         onDispose { model.presentation.value=null }
     }
-    val ticket = remember(session.id, count>0 || held!=null) {
+    val issue by com.bloqade.app.data.local.TicketPolicy.current.collectAsStateWithLifecycle()
+    val ticket = remember(session.id, issue, count>0 || held!=null) {
         TicketData(session.title, session.duration, if (count>0 || held!=null)
-            TicketIssue(session.id,Acquisition.STARTER,null,null) else null)
+            TicketIssue(session.id,Acquisition.valueOf(issue.acquisition),issue.amount?.toBigDecimal(),issue.currency) else null)
     }
     CompositionLocalProvider(LocalRedemption provides action) {
     ActiveFocusScreen(rememberLocalMinute(), FocusScreenState(dnd.enabled,false,

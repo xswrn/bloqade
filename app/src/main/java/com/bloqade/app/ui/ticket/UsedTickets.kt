@@ -10,7 +10,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bloqade.app.domain.Receipt
@@ -22,9 +22,9 @@ import kotlinx.coroutines.flow.Flow
 internal fun UsedTickets(source: Flow<List<Receipt>>, back:()->Unit) {
     BackHandler { back() }
     val records by source.collectAsStateWithLifecycle(initialValue=null)
-    val context=LocalContext.current
+    val resources = LocalResources.current
     val stock by produceState<TicketStock?>(TicketStock.cached) {
-        value=TicketStock.obtain(context.resources)
+        value=TicketStock.obtain(resources)
     }
     val flat=remember { mutableFloatStateOf(0f) }
     BoxWithConstraints(Modifier.fillMaxSize().background(bloqadeColors.surface)) {

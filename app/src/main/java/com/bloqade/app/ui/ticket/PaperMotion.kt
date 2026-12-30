@@ -80,21 +80,31 @@ internal class PaperMotion(
         val p = stroke.front
         front = if(done) 1f else p - .004f*sin(p*60f*PI.toFloat())
         if (done) {
-            pending = true
-            scope.launch(start=CoroutineStart.UNDISPATCHED) {
-                try {
-                    val confirmed = complete()
-                    if (confirmed == null) restore()
-                    else {
-                        sound.play(t,count,0,true)
-                        buzz(if (android.os.Build.VERSION.SDK_INT>=30) HapticFeedbackConstants.CONFIRM else click)
-                        receipt = confirmed
-                    }
-                } finally { pending = false }
-            }
+            submit(t, count)
         } else if (stroke.broken > count) {
             sound.play(t,stroke.broken,stroke.broken-count,false)
             if(t-lastTick >= 48) { buzz(tick); lastTick=t }
+        }
+    }
+
+    fun redeemAccessibly() {
+        if (!enabled || locked || stroke.active) return
+        reset(1f)
+        submit(SystemClock.uptimeMillis(), 0)
+    }
+
+    private fun submit(t: Long, count: Int) {
+        pending = true
+        scope.launch(start=CoroutineStart.UNDISPATCHED) {
+            try {
+                val confirmed = complete()
+                if (confirmed == null) restore()
+                else {
+                    sound.play(t,count,0,true)
+                    buzz(if (android.os.Build.VERSION.SDK_INT>=30) HapticFeedbackConstants.CONFIRM else click)
+                    receipt = confirmed
+                }
+            } finally { pending = false }
         }
     }
 
@@ -140,7 +150,8 @@ internal val LocalRedemption = staticCompositionLocalOf<RedemptionAction?> { nul
 @Composable
 internal fun rememberMotion(action: RedemptionAction): PaperMotion {
     val context=LocalContext.current
-    val sound=remember { TearSound(context.applicationContext) }
+    val audible = com.bloqade.app.ui.settings.LocalFeedback.current?.sound != false
+    val sound=remember(audible) { TearSound(context.applicationContext, audible) }
     val buzz=feedback(true)
     val scope=rememberCoroutineScope()
     val latest by rememberUpdatedState(action)
@@ -166,9 +177,7 @@ internal fun rememberMotion(action: RedemptionAction): PaperMotion {
 @Composable
 internal fun MovingPaper(stock:TicketStock,data:TicketData,modifier:Modifier,m:PaperMotion,
     label:String,lift:State<Float>,finished:()->Unit) {
-    val context=LocalContext.current
     val paper by produceState<PrintedSheet?>(null,data) {
-        val stock=TicketStock.obtain(context.resources)
         value=withContext(Dispatchers.Default) { PrintedSheet(stock,data) }
     }
     var used by remember { mutableStateOf<PrintedSheet?>(null) }
@@ -177,7 +186,6 @@ internal fun MovingPaper(stock:TicketStock,data:TicketData,modifier:Modifier,m:P
         used=null
         if(receipt!=null) coroutineScope {
             launch {
-                val stock=TicketStock.obtain(context.resources)
                 used=withContext(Dispatchers.Default) { PrintedSheet(stock,receipt) }
             }
             m.finish()
@@ -201,7 +209,7 @@ internal fun MovingPaper(stock:TicketStock,data:TicketData,modifier:Modifier,m:P
         val receipt=used.takeIf { m.stamp>0f }
         c.drawBitmap((receipt?:art).top,0f,0f,paint)
         if(m.front>0f) {
-            val p=checkNotNull(TicketStock.cached)
+            val p=stock
             paint.color=0xffedd9bc.toInt()
             paint.style=Paint.Style.STROKE
             paint.strokeWidth=1.4f

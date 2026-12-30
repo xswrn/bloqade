@@ -46,12 +46,26 @@ class ProtectionMonitor @Inject constructor(@ApplicationContext context: Context
     }
 
     // Main-thread acknowledgement. Intent delivery stops duplicate launches,
-    // but only a focused window or matching activity event verifies success.
+    // but only a focused window verifies success.
     private var waitingFor: String? = null
+    private val handler = Handler(Looper.getMainLooper())
+    private val verify = Runnable {
+        val id = waitingFor
+        waitingFor = null
+        if (id != null && engine.current()?.id == id && enabledAndConnected()) failed()
+    }
+    private fun enabledAndConnected() = state.value.enabled && state.value.connected
+    private val recheck = Runnable {
+        refresh()
+        if (enabledAndConnected() && waitingFor == null && engine.current() == null)
+            state.update { it.copy(failed = false) }
+    }
     var delivered = false
         private set
 
     fun awaitFocus(sessionId: String?) {
+        handler.removeCallbacks(verify)
+        if (sessionId != null) handler.postDelayed(verify, 2500L)
         waitingFor = sessionId
         delivered = false
     }
@@ -68,15 +82,31 @@ class ProtectionMonitor @Inject constructor(@ApplicationContext context: Context
         activityOpened()
     }
 
-    fun activityPaused() { focusResumed = false }
+    var departure = 0L
+        private set
+
+    fun activityPaused() {
+        focusResumed = false
+        departure++
+    }
 
     fun focused() {
         val sessionId = engine.current()?.id
         if (waitingFor == null || sessionId != waitingFor) return
+        handler.removeCallbacks(verify)
         waitingFor = null
         delivered = true
         state.update { it.copy(failed = false, verified = it.verified + 1) }
     }
 
-    fun failed() = state.update { it.copy(failed = true) }
+    fun failed() {
+        state.update { it.copy(failed = true) }
+        retryWhenIdle()
+    }
+
+    fun retryWhenIdle() {
+        if (!state.value.failed) return
+        handler.removeCallbacks(recheck)
+        handler.postDelayed(recheck, 15_000L)
+    }
 }

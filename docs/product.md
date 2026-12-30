@@ -14,7 +14,9 @@ Slide to start requires a complete release. Provide equivalent accessible confir
 
 ## Schedules
 
-Save up to three schedules. Each has a name, local start time, duration, optional suitcase, enabled state and either a one-time date or weekly start days. Overnight runs belong to their starting day. Check conflicts across midnight and week boundaries, including one-time versus weekly occurrences. Reject conflicting schedules. Never run two sessions at once.
+Save three weekly routines. All start disabled, including previously saved previews. Each has a name, local start time, duration from 1 to 1439 minutes, optional suitcase, enabled state and weekly start days. Overnight runs belong to their starting day. Reject overlaps between enabled routines or with Quick Block, including across midnight and week boundaries. Adjacent blocks are allowed. Never run two sessions at once.
+
+Lock before start can be off or set to 2, 4 or 8 hours. Freeze routine edits, disabling and linked suitcase changes at the cutoff. Blocking starts at the scheduled time. Enabling at or after the cutoff skips that occurrence. When clocks change, advance nonexistent times by the gap and use the first occurrence of repeated times. Retry when protection reconnects within the window.
 
 Edits and disabling affect future occurrences only. Future starts follow local time. Recalculate after reboot, update, clock or time zone changes. Reconcile on app open as well as scheduled wake. If late, start only for the remaining window. Skip expired or already released occurrences. Keep the current session independent of later schedule edits.
 
@@ -40,12 +42,16 @@ With zero tickets there is no in-app early exit. With a ticket, only a completed
 
 On release or expiry, stop redirects, clear pending retries and session alarms, dismiss the active surface and restore eligible DND changes. Preserve future schedules. Record the finished occurrence so reconciliation cannot restart it.
 
+## Settings and focus goals
+
+Use a device-local profile with an editable name, geometric avatars and a photo picker. Haptics and feedback sounds have independent switches. The daily goal is 0–12 hours in five-minute steps. Default to two hours. Zero disables the goal. Count elapsed Quick Block and Routine time, including time before a ticket release, split at local midnight. Opt-in reminders default to 8 PM local time and only fire below goal.
+
 ## DND, notifications and widgets
 
-DND is manual. Remember the prior state before changing it. Restore it on either exit path only if the app changed it and the user has not independently changed it since. Maintain a separate global notification allowlist in Settings during blocks, independent of suitcases. Report missing notification access separately. Verify actual alert behavior before promising silence.
+DND is manual by default. Optionally request priority interruptions at each block start. Remember the prior state before changing it. Restore it on either exit path only if the app changed it and the user has not independently changed it since. Maintain a separate global notification allowlist in Settings during blocks, independent of suitcases. Report missing notification access separately. Verify actual alert behavior before promising silence.
 
 Show only user-added Android widgets in a vertical list. One side drag moves one stop. Switch destinations instantly. Display allowed apps in three columns. DND uses a fixed pill with a grey moon below when off and an orange moon above when on. Keep app blocking independent of optional access.
 
 ## Decisions still requiring owner input
 
-Ask before selecting an account provider, sign-in timing, offline redemption policy or cross-device conflict handling. Schedule editor layout, initial scheduled duration limits, daylight-saving gaps and repeated times, and conflicts introduced by travel remain unspecified. Ask before choosing those behaviors. Add phone widgets through idle Settings only. The horizontal dock has three preview pages in order. Ambient Noise, Upcoming Events and Quick Toggles (data, Wi-Fi, airplane mode and hotspot) use local demo state and request no permissions. Debug offers confirmed simulated packs of 1, 3 and 10 test tickets at illustrative prices of ₹99, ₹249 and ₹699. No payment occurs. The persistent development wallet remains separate from production.
+Ask before selecting an account provider, sign-in timing, offline redemption policy or cross-device conflict handling. Ask before changing the handling of conflicts introduced by travel. Add phone widgets through idle Settings only. Settings → Widgets controls dock visibility and order. Ambient sound uses generated noise, Next events reads the local calendar with permission, and Quick toggles opens Android controls. Group installed Android widgets by app. Keep up to four in Active Focus, with replacement after successful configuration only. Debug offers confirmed simulated packs of 1, 3 and 10 test tickets at illustrative prices of ₹99, ₹249 and ₹699. No payment occurs. The persistent development wallet remains separate from production.

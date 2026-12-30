@@ -160,11 +160,11 @@ internal class TicketStock private constructor(resources: Resources) {
 
     companion object {
         private val mutex = Mutex()
-        @Volatile var cached: TicketStock? = null
-            private set
+        @Volatile private var reference = java.lang.ref.WeakReference<TicketStock>(null)
+        val cached: TicketStock? get() = reference.get()
 
         suspend fun obtain(resources: Resources): TicketStock = withContext(Dispatchers.Default) {
-            mutex.withLock { cached ?: TicketStock(resources).also { cached = it } }
+            mutex.withLock { cached ?: TicketStock(resources).also { reference = java.lang.ref.WeakReference(it) } }
         }
     }
 }

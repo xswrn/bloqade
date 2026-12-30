@@ -40,9 +40,15 @@
   "schedules": {
     "max": 3,
     "types": [
-      "one_time",
       "weekly"
     ],
+    "defaultEnabled": false,
+    "minMinutes": 1,
+    "maxMinutes": 1439,
+    "lockHours": [0, 2, 4, 8],
+    "enableDuringLock": "skip_occurrence",
+    "gap": "advance_by_gap",
+    "fold": "first_only",
     "localStart": true,
     "overnight": true,
     "overlap": "reject",
@@ -79,15 +85,19 @@
   },
   "dnd": {
     "manual": true,
+    "automaticOptIn": true,
     "restore": "only_if_app_changed_and_no_external_change"
   },
   "notificationAllowlist": "global_during_block",
+  "maxFocusWidgets": 4,
+  "dailyGoal": {"min": 0, "max": 720, "increment": 5, "default": 120},
   "widgets": [
     "user_added_android_widgets"
   ],
   "dock": {
     "contents": ["ambient_noise", "upcoming_events", "quick_toggles"],
-    "previewOnly": true,
+    "previewOnly": false,
+    "reorderable": true,
     "dismiss": [
       "swipe_down",
       "tap_outside"

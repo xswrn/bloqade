@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.*
 import com.bloqade.app.ui.components.ConsoleFrame
 import com.bloqade.app.ui.components.background.BloqadeDotGridBackground
 import com.bloqade.app.ui.theme.*
+import com.bloqade.app.data.RoutineDraft
 
 internal enum class Destination(val title: String) {
     Quick("Quick Block"), Routines("Routines"), Suitcases("Suitcases + Tickets"),
@@ -35,17 +36,30 @@ private val selectionSaver = listSaver<QuickSelection, Any>(
 @Composable
 fun IdleScreen(onStart: ((Int, Boolean) -> Unit)? = null, onSuitcase: (() -> Unit)? = null,
                busy: Boolean = false, receipts: kotlinx.coroutines.flow.Flow<List<com.bloqade.app.domain.Receipt>>? = null,
-               slot: Int? = null, suitcasePage: (@Composable (Dp, Dp) -> Unit)? = null) {
+               slot: Int? = null, suitcaseNames: List<String> = emptyList(),
+               routines: List<RoutineDraft> = emptyList(),
+               editRoutine: (Int, RoutineDraft) -> Unit = { _, _ -> },
+               requestProtection: () -> Unit = {},
+               protectionHealth: com.bloqade.app.blocking.policy.Health = com.bloqade.app.blocking.policy.Health.OFF,
+               analytics: kotlinx.coroutines.flow.Flow<List<com.bloqade.app.domain.AnalyticsRecord>> = kotlinx.coroutines.flow.flowOf(emptyList()),
+               previewDay: java.time.LocalDate? = null,
+               suitcasePage: (@Composable (Dp, Dp) -> Unit)? = null) {
+    var routineIndex by rememberSaveable { mutableIntStateOf(0) }
+    var clock by remember { mutableStateOf<Wheel?>(null) }
+    fun closeClock() {
+        clock?.stop()
+        clock = null
+    }
     var history by rememberSaveable { mutableStateOf(false) }
-    var destination by rememberSaveable { mutableStateOf(Destination.Quick) }
+    var destination by rememberSaveable { mutableStateOf(if (previewDay == null) Destination.Quick else Destination.Analytics) }
     val saved = rememberSaveable(stateSaver = selectionSaver) { mutableStateOf(QuickSelection()) }
     val scope = rememberCoroutineScope()
     val feedback = com.bloqade.app.ui.focus.feedback(true)
     val wheel = remember(saved, scope, feedback) { Wheel(saved, scope, feedback) }
-    val ruler by remember(wheel) { derivedStateOf { wheel.selection.rulerVisible } }
-    androidx.lifecycle.compose.LifecycleResumeEffect(wheel) { onPauseOrDispose { wheel.stop() } }
+    val ruler = clock != null || wheel.selection.rulerVisible
+    androidx.lifecycle.compose.LifecycleResumeEffect(wheel) { onPauseOrDispose { wheel.stop(); clock?.stop() } }
     BackHandler(ruler || destination != Destination.Quick) {
-        if (ruler) wheel.dismiss() else destination = Destination.Quick
+        if (clock != null) closeClock() else if (ruler) wheel.dismiss() else destination = Destination.Quick
     }
     if (history && receipts!=null) {
         com.bloqade.app.ui.ticket.UsedTickets(receipts) { history=false }
@@ -60,33 +74,51 @@ fun IdleScreen(onStart: ((Int, Boolean) -> Unit)? = null, onSuitcase: (() -> Uni
                 val width = minOf(480.dp, maxWidth - safe.calculateLeftPadding(LayoutDirection.Ltr) -
                     safe.calculateRightPadding(LayoutDirection.Ltr))
                 val inset = maxOf(0.dp, safe.calculateTopPadding() - maxHeight * .085f)
-                val height = maxOf(maxHeight - dock - inset, width * 1.42f, 456.dp)
+                val minimum = when(destination) {
+                    Destination.Routines -> 640.dp
+                    Destination.Analytics -> 676.dp
+                    else -> 456.dp
+                }
+                val height = maxOf(maxHeight - dock - inset, width * 1.42f, minimum)
                 val aboveDock = Modifier.fillMaxWidth().padding(bottom = dock).fillMaxHeight()
                 BloqadeDotGridBackground(
                     Modifier.fillMaxSize().clip(RoundedCornerShape(maxWidth * .137f)),
-                    dotOpacity = .48f
+                    dotOpacity = if (destination == Destination.Analytics) 0f else .48f
                 ) {
-                    key(destination) { Box(aboveDock.then(if (ruler) Modifier.pointerInput(Unit) {
-                        detectTapGestures { wheel.dismiss() }
+                    key(destination) { Box(aboveDock.then(if (ruler) Modifier.pointerInput(clock) {
+                        detectTapGestures { if (clock != null) closeClock() else wheel.dismiss() }
                     } else Modifier).verticalScroll(rememberScrollState()).padding(top = inset),
                         contentAlignment = Alignment.TopCenter) {
                         Box(Modifier.width(width).height(height)) {
-                            if (destination == Destination.Suitcases && suitcasePage != null) {
+                            if (destination == Destination.Analytics) {
+                                com.bloqade.app.ui.analytics.AnalyticsPage(analytics,previewDay) { history=true }
+                            } else if (destination == Destination.Suitcases && suitcasePage != null) {
                                 suitcasePage(width, height)
+                            } else if (destination == Destination.Routines && routines.isNotEmpty() && suitcaseNames.isNotEmpty()) {
+                                val draft = routines[routineIndex]
+                                RoutineEditor(width, height, routines, routineIndex, suitcaseNames, clock?.clockLabel,
+                                    onTab = { closeClock(); routineIndex = it },
+                                    onEdit = { closeClock(); editRoutine(routineIndex, it) },
+                                    onTime = { start ->
+                                        val label = if (start) "Start time" else "End time"
+                                        val wasOpen = clock?.clockLabel == label
+                                        closeClock()
+                                        if (!wasOpen) {
+                                            val initial = if (start) draft.start else draft.end
+                                            val state = mutableStateOf(QuickSelection(initial, true, true))
+                                            val index = routineIndex
+                                            clock = Wheel(state, scope, feedback, label) { value ->
+                                                editRoutine(index, if (start) draft.copy(start = value)
+                                                    else draft.copy(end = value))
+                                            }
+                                        }
+                                    })
+                            } else if (destination == Destination.Settings && onStart != null) {
+                                com.bloqade.app.ui.settings.SettingsPage(protectionHealth, requestProtection,
+                                    Modifier.fillMaxSize().padding(top = height * .043f))
                             } else Mono(destination.title.uppercase(), width * .049f,
                                 Modifier.offset(width * .083f, height * .088f).semantics { heading() },
                                 tracking = .055f)
-                            if (destination == Destination.Settings && onStart != null) {
-                                com.bloqade.app.ui.focus.WidgetSelection(
-                                    Modifier.offset(y = height * .17f).fillMaxWidth()
-                                        .height(height * .75f).padding(horizontal = width * .083f)
-                                )
-                            }
-                            if (destination==Destination.Analytics && receipts!=null) {
-                                Mono("Used Tickets", width*.044f, Modifier.align(Alignment.BottomStart)
-                                    .padding(start=width*.05f,bottom=28.dp)
-                                    .clickable { history=true }.padding(16.dp),bloqadeColors.accent)
-                            }
                             if (destination == Destination.Quick) {
                                 QuickBlock(width, height, wheel, onStart, onSuitcase, busy, slot)
                             }
@@ -95,7 +127,7 @@ fun IdleScreen(onStart: ((Int, Boolean) -> Unit)? = null, onSuitcase: (() -> Uni
                 }
                 }
                 ConsoleFrame(dock - maxWidth * .021f)
-                IdleDock(destination, ruler, wheel, slot,
+                IdleDock(destination, ruler, clock ?: wheel, slot,
                     Modifier.align(Alignment.BottomCenter).width(width).height(dock)
                         .padding(bottom = bottom)) { destination = it }
             }

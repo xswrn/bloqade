@@ -1,5 +1,7 @@
 package com.bloqade.app.ui.focus
 
+import com.bloqade.app.ui.theme.QuickGrey
+
 import android.graphics.Paint
 import android.graphics.Typeface
 import androidx.compose.foundation.Canvas
@@ -73,7 +75,7 @@ internal fun TimerEdge(modifier: Modifier, fraction: Float, left: Long, unfold: 
                 val r = (right-l)/2
                 pill.reset()
                 pill.addRoundRect(RoundRect(Rect(l,y-w*.07f,right,y+w*.07f), CornerRadius(r)))
-                drawPath(pill,Color(0xFF414141).copy(alpha=1-morph))
+                drawPath(pill,QuickGrey.muted.copy(alpha=1-morph))
                 clipPath(pill) {
                     drawRect(colors.accent.copy(alpha=1-morph),Offset(l,y+w*.07f*(1-2*fraction)))
                 }
